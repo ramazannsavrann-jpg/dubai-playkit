@@ -48,7 +48,10 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = false
+            // R8 küçültme: uygulama boyutunu ciddi oranda düşürür.
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
             signingConfig = if (hasUploadKey) signingConfigs.getByName("upload")
             else signingConfigs.getByName("debug")
         }
