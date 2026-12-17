@@ -1,8 +1,8 @@
-name: DUBAI PlayKit APK derle
+name: DUBAI PlayKit derle (APK + Play AAB)
 
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, 'claude/**']
   workflow_dispatch:
 
 permissions:
@@ -15,52 +15,63 @@ jobs:
       - name: Depoyu al
         uses: actions/checkout@v4
 
-      - name: Proje klasörünü hazırla
-        id: prep
-        run: |
-          if [ -f dubai-playkit.zip ]; then
-            mkdir -p _proj
-            unzip -q -o dubai-playkit.zip -d _proj
-            DIR=$(dirname "$(find _proj -name settings.gradle.kts | head -n 1)")
-          else
-            DIR=.
-          fi
-          echo "Proje klasörü: $DIR"
-          echo "dir=$DIR" >> "$GITHUB_OUTPUT"
-
       - name: Java 17 kur
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
 
-      - name: Android lisanslarını kabul et
-        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+      - name: Android SDK 36 kur
+        run: |
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "platforms;android-36" "build-tools;36.0.0" > /dev/null
 
       - name: Gradle kur
         uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.7'
+          gradle-version: '8.14.3'
 
-      - name: APK derle
-        run: gradle --no-daemon -p "${{ steps.prep.outputs.dir }}" assembleDebug
+      - name: Yükleme anahtarını hazırla (varsa)
+        env:
+          UPLOAD_KEYSTORE_BASE64: ${{ secrets.UPLOAD_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$UPLOAD_KEYSTORE_BASE64" ]; then
+            echo "$UPLOAD_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/upload.jks"
+            echo "UPLOAD_KEYSTORE_FILE=$RUNNER_TEMP/upload.jks" >> "$GITHUB_ENV"
+            echo "Yükleme anahtarı bulundu."
+          else
+            echo "Yükleme anahtarı yok; AAB debug anahtarıyla imzalanacak (Play kabul etmez)."
+          fi
 
-      - name: Birim testlerini çalıştır
-        continue-on-error: true
-        run: gradle --no-daemon -p "${{ steps.prep.outputs.dir }}" testDebugUnitTest
+      - name: Birim testleri
+        run: gradle --no-daemon testDebugUnitTest
 
-      - name: APK dosyasını hazırla
-        run: cp "${{ steps.prep.outputs.dir }}/app/build/outputs/apk/debug/app-debug.apk" DUBAI-PlayKit.apk
+      - name: APK ve AAB derle
+        env:
+          UPLOAD_STORE_PASSWORD: ${{ secrets.UPLOAD_STORE_PASSWORD }}
+          UPLOAD_KEY_ALIAS: ${{ secrets.UPLOAD_KEY_ALIAS }}
+          UPLOAD_KEY_PASSWORD: ${{ secrets.UPLOAD_KEY_PASSWORD }}
+        run: gradle --no-daemon assembleDebug bundleRelease
 
-      - name: APK'yı yükle (Actions çıktısı)
+      - name: Dosyaları hazırla
+        run: |
+          cp app/build/outputs/apk/debug/app-debug.apk DUBAI-PlayKit.apk
+          cp app/build/outputs/bundle/release/app-release.aab DUBAI-PlayKit-play.aab
+
+      - name: Actions çıktısı olarak yükle
         uses: actions/upload-artifact@v4
         with:
-          name: DUBAI-PlayKit-APK
-          path: DUBAI-PlayKit.apk
+          name: DUBAI-PlayKit-${{ github.run_number }}
+          path: |
+            DUBAI-PlayKit.apk
+            DUBAI-PlayKit-play.aab
 
       - name: Release olarak yayınla (telefondan kolay indirme)
+        if: github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: build-${{ github.run_number }}
           name: DUBAI PlayKit build ${{ github.run_number }}
-          files: DUBAI-PlayKit.apk
+          files: |
+            DUBAI-PlayKit.apk
+            DUBAI-PlayKit-play.aab
