@@ -21,12 +21,11 @@ android {
         versionCode = (System.getenv("GITHUB_RUN_NUMBER")?.toIntOrNull() ?: 0) + 10
         versionName = "1.1.0"
 
-        // AdMob kimlikleri. Şimdilik Google'ın TEST kimlikleri; AdMob hesabı onaylanınca
-        // gerçek kimlikler buraya yazılacak (test kimlikleri gelir getirmez).
-        val admobAppId = "ca-app-pub-3940256099942544~3347511713"
-        manifestPlaceholders["admobAppId"] = admobAppId
-        buildConfigField("String", "ADMOB_BANNER_ID", "\"ca-app-pub-3940256099942544/9214589741\"")
-        buildConfigField("String", "ADMOB_INTERSTITIAL_ID", "\"ca-app-pub-3940256099942544/1033173712\"")
+        // AdMob kimlikleri (gerçek): AdMob'daki "DUBAI PlayKit" uygulaması.
+        // Banner = "PlayKit Banner", Geçiş = "PlayKit Gecis".
+        manifestPlaceholders["admobAppId"] = "ca-app-pub-9342840913722373~2925684145"
+        buildConfigField("String", "ADMOB_BANNER_ID", "\"ca-app-pub-9342840913722373/7579245025\"")
+        buildConfigField("String", "ADMOB_INTERSTITIAL_ID", "\"ca-app-pub-9342840913722373/3607697077\"")
     }
 
     signingConfigs {
@@ -47,6 +46,13 @@ android {
     }
 
     buildTypes {
+        debug {
+            // Debug derlemeleri her zaman Google'ın TEST reklamlarını gösterir
+            // (gerçek reklama tıklamak AdMob hesabını riske atar).
+            manifestPlaceholders["admobAppId"] = "ca-app-pub-3940256099942544~3347511713"
+            buildConfigField("String", "ADMOB_BANNER_ID", "\"ca-app-pub-3940256099942544/9214589741\"")
+            buildConfigField("String", "ADMOB_INTERSTITIAL_ID", "\"ca-app-pub-3940256099942544/1033173712\"")
+        }
         release {
             // R8 küçültme: uygulama boyutunu ciddi oranda düşürür.
             isMinifyEnabled = true
